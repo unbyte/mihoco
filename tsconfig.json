@@ -1,0 +1,14 @@
+{
+  "files": [],
+  "references": [
+    {
+      "path": "./tsconfig.node.json"
+    },
+    {
+      "path": "./packages/mihoco"
+    },
+    {
+      "path": "./packages/mihoco-core"
+    }
+  ]
+}
