@@ -1,3 +1,4 @@
+export { defineProfile } from './compiler'
 export type * from './config'
 export {
   type Builtin,
