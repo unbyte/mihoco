@@ -1,4 +1,3 @@
-export { defineProfile } from './compiler'
 export type * from './config'
 export {
   type Builtin,
@@ -24,6 +23,7 @@ export {
   type SelectOptions,
   type UrlTestOptions,
 } from './egress'
+export { defineProfile } from './profile'
 export type * from './protocols'
 export {
   type Branch,

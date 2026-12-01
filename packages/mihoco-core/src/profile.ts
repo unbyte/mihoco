@@ -4,7 +4,6 @@ import {
   type Chain,
   type Egress,
   type Group,
-  isChainHop,
   isEgress,
   kind,
   type ProxyNode,
@@ -68,13 +67,12 @@ function checkCycles(
   for (const name of edges.keys()) visit(name)
 }
 
-class Compiler {
+class ProfileDefinitions {
   private definitions = new Map<Definition, string>()
   private origins = new Map<string, string>(builtins.map((node) => [node.name, 'built-in policy']))
   private visited = new Set<Definition>()
   private templates = new Set<Definition>()
-  private proxyFields = new Map<ProxyNode, Record<string, NativeValue>>()
-  private groupFields = new Map<Group, Record<string, NativeValue>>()
+  private options = new Map<ProxyNode | Group, Record<string, NativeValue>>()
   private tables = new Map<string, RuleTable>()
   private tableRules = new Map<string, string[]>()
   private tableEdges = new Map<string, string[]>()
@@ -82,32 +80,23 @@ class Compiler {
   private groups: NativeGroup[] = []
   private providerNames: Set<string>
 
-  constructor(private input: ProfileInput) {
-    this.providerNames = new Set(Object.keys(input['proxy-providers'] ?? {}))
+  constructor(outbounds: readonly Egress[], providers: ProfileInput['proxy-providers']) {
+    this.providerNames = new Set(Object.keys(providers ?? {}))
     if (this.providerNames.has('default'))
       throw new Error('proxy-providers.default: reserved provider name')
-  }
-
-  compile(): MihomoConfig {
-    const { outbounds = [], rules, ...settings } = this.input
-    for (const field of ['proxies', 'proxy-groups', 'sub-rules']) {
-      if (Object.hasOwn(settings, field)) throw new Error(`${field} is emitted by defineProfile`)
-    }
     for (const [i, node] of outbounds.entries()) this.reserve(node, `outbounds[${i}]`)
     for (const [i, node] of outbounds.entries()) this.discover(node, `outbounds[${i}]`)
-    const bound = rules === undefined ? undefined : this.collectRoutes(rules, 'rules')
-    const native = this.fields(settings, '', profileSlots)
+  }
+
+  appendTo(config: MihomoConfig) {
     checkCycles(this.tableEdges, 'Rule table')
     // Every public name is reserved before assigning private names to chain copies.
     for (const [node, path] of this.definitions)
       this.emit(node, node.name, undefined, path, new Set())
     this.checkForwarding()
-    const config: MihomoConfig = { ...native }
     if (this.proxies.length) config.proxies = this.proxies
     if (this.groups.length) config['proxy-groups'] = this.groups
     if (this.tableRules.size) config['sub-rules'] = Object.fromEntries(this.tableRules)
-    if (bound) config.rules = bound
-    return config
   }
 
   private reserve(node: Egress, path: string) {
@@ -128,7 +117,7 @@ class Compiler {
     switch (node[kind]) {
       case 'proxy': {
         const { name: _name, type: _type, ...options } = node
-        this.proxyFields.set(node, this.fields(options, path, proxySlots))
+        this.options.set(node, this.fields(options, path, proxySlots))
         break
       }
       case 'chain':
@@ -141,7 +130,7 @@ class Compiler {
           'empty-fallback': fallback,
           ...options
         } = node.options
-        this.groupFields.set(node, this.fields(options, path))
+        this.options.set(node, this.fields(options, path))
         for (const [i, member] of node.proxies.entries())
           this.discover(member, `${path}.proxies[${i}]`, template)
         if (selected) this.discover(selected, `${path}.default-selected`, template)
@@ -167,7 +156,7 @@ class Compiler {
     return table.name
   }
 
-  private collectRoutes(routes: Routes, path: string, edges?: string[]) {
+  collectRoutes(routes: Routes, path: string, edges?: string[]) {
     return Array.from(routes, (entry, i) => {
       const at = `${path}[${i}]`
       switch (entry?.[kind]) {
@@ -185,7 +174,7 @@ class Compiler {
     })
   }
 
-  private fields(
+  fields(
     value: object,
     path: string,
     slots?: Slot,
@@ -262,9 +251,8 @@ class Compiler {
         throw new Error(`${path}: ${node.name} cannot be chained through another outbound`)
       case 'proxy':
         if (name === 'GLOBAL') throw new Error(`${path}: GLOBAL is reserved for a group`)
-        if (via && !isChainHop(node)) throw new Error(`${path}: ${node.type} cannot use a dialer`)
         this.proxies.push({
-          ...this.proxyFields.get(node),
+          ...this.options.get(node),
           name,
           type: node.type,
           ...(via && { 'dialer-proxy': via }),
@@ -324,7 +312,7 @@ class Compiler {
     )
     const fallback = options['empty-fallback']
     this.groups.push({
-      ...this.groupFields.get(node),
+      ...this.options.get(node),
       type: node.type,
       name,
       proxies: members,
@@ -375,7 +363,15 @@ class Compiler {
   }
 }
 
-/** Compile a profile to a fresh, plain Mihomo configuration. */
-export function defineProfile(input: ProfileInput): MihomoConfig {
-  return new Compiler(input).compile()
+/** Assemble a plain Mihomo configuration from native settings and reachable DSL definitions. */
+export function defineProfile({ outbounds = [], rules, ...settings }: ProfileInput): MihomoConfig {
+  for (const field of ['proxies', 'proxy-groups', 'sub-rules']) {
+    if (Object.hasOwn(settings, field)) throw new Error(`${field} is emitted by defineProfile`)
+  }
+  const definitions = new ProfileDefinitions(outbounds, settings['proxy-providers'])
+  const entries = rules === undefined ? undefined : definitions.collectRoutes(rules, 'rules')
+  const config: MihomoConfig = definitions.fields(settings, '', profileSlots)
+  definitions.appendTo(config)
+  if (entries !== undefined) config.rules = entries
+  return config
 }

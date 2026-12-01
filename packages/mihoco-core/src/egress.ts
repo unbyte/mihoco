@@ -142,7 +142,7 @@ export type ChainHop =
   | ProxyNode<Exclude<Protocol, (typeof policyProtocols)[number]>>
   | Group
   | Chain
-export function isChainHop(node: Egress): node is ChainHop {
+function isChainHop(node: Egress): node is ChainHop {
   if (node[kind] === 'group' || node[kind] === 'chain') return true
   return node[kind] === 'proxy' && !policyProtocols.some((type) => node.type === type)
 }

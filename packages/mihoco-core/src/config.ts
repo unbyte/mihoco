@@ -351,7 +351,7 @@ export interface NativeGroup extends SelectOptions, UrlTestOptions, LoadBalanceO
 }
 
 export interface MihomoConfig extends Settings<string, string, string> {
-  /** Concrete proxy definitions emitted by the compiler. */
+  /** Concrete proxy definitions, including dialer copies for chains. */
   proxies?: readonly NativeProxy[]
   /** Named groups and their member names. */
   'proxy-groups'?: readonly NativeGroup[]

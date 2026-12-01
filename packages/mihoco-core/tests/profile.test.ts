@@ -17,7 +17,7 @@ import {
 const transit = proxy.socks5('Transit', { server: '192.0.2.8', port: 1080 })
 const home = proxy.http('Home', { server: '198.51.100.7', port: 8080 })
 
-describe('profile compilation', () => {
+describe('defineProfile', () => {
   it('resolves the same objects across ordered routes, groups, dialers and DNS', () => {
     const pool = group.select('Pool', [transit, DIRECT])
     const chained = proxy.chain('Home via Pool', [pool, home])
@@ -107,6 +107,29 @@ describe('profile compilation', () => {
       ['Office [2] [1] (2)', 'Transit'],
       ['Office', 'Office [2]'],
     ])
+  })
+
+  it('allocates private chain names independently for profiles sharing a route and resolver', () => {
+    const exit = proxy.http('Exit', { server: '203.0.113.7', port: 8080 })
+    const via = proxy.chain('Via', [transit, home, exit])
+    const rules = [route(rule.match(), via)]
+    const dns = { nameserver: [nameserver('1.1.1.1', { via })] }
+    const settings = { rules, dns }
+    const first = defineProfile(settings)
+    const taken = proxy.http('Via [2]', { server: '203.0.113.8', port: 80 })
+    const second = defineProfile({ ...settings, outbounds: [taken] })
+
+    expect(first.proxies).toContainEqual(
+      expect.objectContaining({ name: 'Via', 'dialer-proxy': 'Via [2]' }),
+    )
+    expect(second.proxies).toContainEqual(
+      expect.objectContaining({ name: 'Via', 'dialer-proxy': 'Via [2] (2)' }),
+    )
+    for (const config of [first, second]) {
+      expect(config.rules).toEqual(['MATCH,Via'])
+      expect(config.dns?.nameserver).toEqual(['1.1.1.1#Via'])
+    }
+    expect(defineProfile(settings)).toEqual(first)
   })
 
   it('detects a selectable loop created by unfiltered inclusion and leaves filters to Mihomo', () => {

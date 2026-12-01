@@ -138,7 +138,7 @@ function cidrFamily(prefix: string) {
   return version
 }
 
-export function operand(value: Predicate) {
+function operand(value: Predicate) {
   if (value[kind] !== 'predicate') throw new TypeError('Expected a targetless predicate')
   return value.expression + (value.noResolve ? ',no-resolve' : '')
 }
