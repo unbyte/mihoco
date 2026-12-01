@@ -4,6 +4,7 @@ import {
   type Chain,
   type Egress,
   type Group,
+  isChainHop,
   kind,
   type ProxyNode,
   type Resolver,
@@ -301,7 +302,7 @@ class Compiler {
         throw new Error(`${path}: ${node.name} cannot be chained through another outbound`)
       case 'proxy':
         if (name === 'GLOBAL') throw new Error(`${path}: GLOBAL is reserved for a group`)
-        if (via && node.type === 'rematch') throw new Error(`${path}: rematch cannot use a dialer`)
+        if (via && !isChainHop(node)) throw new Error(`${path}: ${node.type} cannot use a dialer`)
         this.proxies.push({
           ...this.proxyFields.get(node),
           name,

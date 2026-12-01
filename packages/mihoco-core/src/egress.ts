@@ -111,7 +111,15 @@ export interface Chain {
 }
 
 export type FallbackEgress = Builtin | ProxyNode | Chain
-export type ChainHop = ProxyNode<Exclude<Protocol, 'rematch'>> | Group | Chain
+const policyProtocols = ['direct', 'dns', 'reject', 'rematch'] as const
+export type ChainHop =
+  | ProxyNode<Exclude<Protocol, (typeof policyProtocols)[number]>>
+  | Group
+  | Chain
+export function isChainHop(node: Egress): node is ChainHop {
+  if (node[kind] === 'group' || node[kind] === 'chain') return true
+  return node[kind] === 'proxy' && !policyProtocols.some((type) => node.type === type)
+}
 export type Egress = Builtin | ProxyNode | Group | Chain
 
 function protocol<P extends Protocol>(type: P) {
@@ -120,6 +128,26 @@ function protocol<P extends Protocol>(type: P) {
 }
 
 export const proxy = {
+  ssr: protocol('ssr'),
+  snell: protocol('snell'),
+  ssh: protocol('ssh'),
+  mieru: protocol('mieru'),
+  gostRelay: protocol('gost-relay'),
+  anytls: protocol('anytls'),
+  hysteria: protocol('hysteria'),
+  hysteria2: protocol('hysteria2'),
+  tuic: protocol('tuic'),
+  shadowquic: protocol('shadowquic'),
+  sudoku: protocol('sudoku'),
+  trusttunnel: protocol('trusttunnel'),
+  masque: protocol('masque'),
+  openvpn: protocol('openvpn'),
+  tailscale: protocol('tailscale'),
+  zerotier: protocol('zerotier'),
+  easytier: protocol('easytier'),
+  direct: protocol('direct'),
+  reject: protocol('reject'),
+  dns: protocol('dns'),
   socks5: protocol('socks5'),
   http: protocol('http'),
   vless: protocol('vless'),
@@ -130,6 +158,9 @@ export const proxy = {
   rematch: protocol('rematch'),
   chain(name: string, hops: Chain['hops']): Chain {
     if (hops.length < 2) throw new Error(`Chain ${name} needs at least two hops`)
+    for (const hop of hops) {
+      if (!isChainHop(hop)) throw new Error(`Chain ${name} requires transport hops`)
+    }
     return { [kind]: 'chain', name, hops: [...hops] }
   },
 }

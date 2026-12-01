@@ -187,7 +187,356 @@ export interface RematchOptions<Table = string> {
   'target-sub-rule'?: Table
 }
 
+export interface ShadowsocksROptions extends Endpoint {
+  /** Password accepted by the server. */
+  password: string
+  /** Cipher configured by the server. */
+  cipher: string
+  /** SSR authentication protocol. */
+  protocol: string
+  /** Additional authentication protocol parameters. */
+  'protocol-param'?: string
+  /** SSR obfuscation method. */
+  obfs: string
+  /** Parameters for the obfuscation method. */
+  'obfs-param'?: string
+  /** Permit UDP forwarding. */
+  udp?: boolean
+}
+
+export interface SnellOptions extends Endpoint {
+  /** Pre-shared key accepted by the server. */
+  psk: string
+  /** Snell protocol version. */
+  version?: number
+  /** Permit UDP forwarding. */
+  udp?: boolean
+  /** Reuse connections to the server. */
+  reuse?: boolean
+  /** Options for the selected obfuscation mode. */
+  'obfs-opts'?: Readonly<Record<string, NativeValue>>
+}
+
+export interface SshOptions extends Endpoint {
+  /** SSH account on the remote host. */
+  username: string
+  /** Password used for SSH authentication. */
+  password?: string
+  /** Private key used for SSH authentication. */
+  'private-key'?: string
+  /** Passphrase protecting the private key. */
+  'private-key-passphrase'?: string
+  /** Accepted server host keys. */
+  'host-key'?: readonly string[]
+  /** Server host key algorithms to negotiate. */
+  'host-key-algorithms'?: readonly string[]
+}
+
+export interface MieruOptions extends DialOptions {
+  /** Hostname or IP address of the Mieru server. */
+  server: string
+  /** Port accepting tunnel connections. */
+  port?: number
+  /** Range of tunnel ports advertised by the server. */
+  'port-range'?: string
+  /** Tunnel transport protocol. */
+  transport: string
+  /** Username accepted by the server. */
+  username: string
+  /** Password accepted by the server. */
+  password: string
+  /** Permit UDP forwarding. */
+  udp?: boolean
+  /** Connection multiplexing level. */
+  multiplexing?: string
+}
+
+export interface GostRelayOptions extends AuthenticatedEndpoint {
+  /** Server name used in the TLS handshake. */
+  sni?: string
+  /** Permit UDP forwarding. */
+  udp?: boolean
+  /** Multiplex streams over a shared connection. */
+  mux?: boolean
+  /** Use the relay in forwarding mode. */
+  forward?: boolean
+}
+
+export interface AnyTlsOptions extends Endpoint, CertificateOptions {
+  /** Password accepted by the AnyTLS server. */
+  password: string
+  /** Server name used in the TLS handshake. */
+  sni?: string
+  /** Application protocols advertised during TLS negotiation. */
+  alpn?: readonly string[]
+  /** TLS client fingerprint advertised to the server. */
+  'client-fingerprint'?: string
+  /** Permit UDP forwarding. */
+  udp?: boolean
+  /** Seconds before an idle session expires. */
+  'idle-session-timeout'?: number
+  /** Minimum number of idle sessions to retain. */
+  'min-idle-session'?: number
+}
+
+export interface HysteriaEndpoint extends DialOptions, CertificateOptions {
+  /** Hostname or IP address of the Hysteria server. */
+  server: string
+  /** Server port for a fixed-port connection. */
+  port?: number
+  /** Server port ranges used for port hopping. */
+  ports?: string
+  /** Server name used in the TLS handshake. */
+  sni?: string
+  /** Application protocols advertised during TLS negotiation. */
+  alpn?: readonly string[]
+}
+
+export interface HysteriaOptions extends HysteriaEndpoint {
+  /** Upload bandwidth limit. */
+  up: string | number
+  /** Download bandwidth limit. */
+  down: string | number
+  /** Base64-encoded authentication data. */
+  auth?: string
+  /** Plaintext authentication string. */
+  'auth-str'?: string
+  /** Packet transport protocol. */
+  protocol?: string
+  /** Obfuscation password. */
+  obfs?: string
+  /** Seconds between port changes. */
+  'hop-interval'?: number
+}
+
+export interface Hysteria2Options extends HysteriaEndpoint {
+  /** Password accepted by the Hysteria 2 server. */
+  password?: string
+  /** Upload bandwidth limit. */
+  up?: string | number
+  /** Download bandwidth limit. */
+  down?: string | number
+  /** Packet obfuscation mode. */
+  obfs?: string
+  /** Password for the selected obfuscation mode. */
+  'obfs-password'?: string
+  /** Interval between port changes. */
+  'hop-interval'?: string | number
+  /** Congestion window size in packets. */
+  cwnd?: number
+  /** BBR congestion control profile. */
+  'bbr-profile'?: string
+}
+
+export interface TuicOptions extends Endpoint, CertificateOptions {
+  /** Authentication token for TUIC v4. */
+  token?: string
+  /** User identifier for TUIC v5. */
+  uuid?: string
+  /** Password for TUIC v5. */
+  password?: string
+  /** Server name used in the TLS handshake. */
+  sni?: string
+  /** Application protocols advertised during TLS negotiation. */
+  alpn?: readonly string[]
+  /** QUIC congestion control algorithm. */
+  'congestion-controller'?: string
+  /** Method used to relay UDP packets. */
+  'udp-relay-mode'?: string
+  /** Enable reduced round-trip connection establishment. */
+  'reduce-rtt'?: boolean
+}
+
+export interface ShadowQuicOptions extends Endpoint {
+  /** Account accepted by the server. */
+  username?: string
+  /** Password accepted by the server. */
+  password?: string
+  /** Server name used in the QUIC TLS handshake. */
+  sni?: string
+  /** Application protocols advertised during TLS negotiation. */
+  alpn?: readonly string[]
+  /** Enable QUIC early data. */
+  'zero-rtt'?: boolean
+  /** QUIC versions offered by the client. */
+  'quic-versions'?: readonly string[]
+  /** Send UDP packets over QUIC streams. */
+  'udp-over-stream'?: boolean
+}
+
+export interface SudokuOptions extends Endpoint {
+  /** Shared key for the Sudoku connection. */
+  key: string
+  /** Authenticated encryption method. */
+  'aead-method'?: string
+  /** Minimum packet padding setting. */
+  'padding-min'?: number
+  /** Maximum packet padding setting. */
+  'padding-max'?: number
+  /** Encoding table selected by the server. */
+  'table-type'?: string
+  /** Explicit encoding table. */
+  'custom-table'?: string
+  /** Additional encoding tables accepted by the peer. */
+  'custom-tables'?: readonly string[]
+}
+
+export interface TrustTunnelOptions extends Endpoint, CertificateOptions {
+  /** Account accepted by the server. */
+  username?: string
+  /** Password accepted by the server. */
+  password?: string
+  /** Server name used in the TLS handshake. */
+  sni?: string
+  /** Application protocols advertised during TLS negotiation. */
+  alpn?: readonly string[]
+  /** TLS client fingerprint advertised to the server. */
+  'client-fingerprint'?: string
+  /** Use QUIC as the tunnel transport. */
+  quic?: boolean
+  /** Permit UDP forwarding. */
+  udp?: boolean
+  /** Enable transport health checks. */
+  'health-check'?: boolean
+}
+
+export interface TunnelDns<Upstream> {
+  /** Resolve destination names through the tunnel. */
+  'remote-dns-resolve'?: boolean
+  /** Upstream resolvers used for remote DNS. */
+  dns?: readonly Upstream[]
+  /** Maximum tunnel packet size in bytes. */
+  mtu?: number
+  /** Permit UDP forwarding. */
+  udp?: boolean
+}
+
+export interface MasqueOptions<Upstream = string> extends Endpoint, TunnelDns<Upstream> {
+  /** Client private key. */
+  'private-key': string
+  /** Public key of the MASQUE peer. */
+  'public-key': string
+  /** URI used for the tunnel request. */
+  uri?: string
+  /** Server name used in the TLS handshake. */
+  sni?: string
+  /** Local IPv4 tunnel address. */
+  ip?: string
+  /** Local IPv6 tunnel address. */
+  ipv6?: string
+  /** Transport used to reach the tunnel endpoint. */
+  network?: string
+  /** Accept an unverified peer certificate. */
+  'skip-cert-verify'?: boolean
+}
+
+export interface OpenVpnOptions<Upstream = string> extends Endpoint, TunnelDns<Upstream> {
+  /** Certificate authority used to verify the VPN server. */
+  ca: string
+  /** Transport protocol used for the VPN connection. */
+  proto?: string
+  /** VPN device mode. */
+  dev?: string
+  /** Cipher used for the data channel. */
+  cipher?: string
+  /** Data ciphers offered to the peer. */
+  'data-ciphers'?: readonly string[]
+  /** Authentication digest. */
+  auth?: string
+  /** Client certificate. */
+  cert?: string
+  /** Client private key. */
+  key?: string
+  /** Account used to authenticate. */
+  username?: string
+  /** Password used to authenticate. */
+  password?: string
+  /** Shared key authenticating TLS control packets. */
+  'tls-auth'?: string
+  /** Key encrypting TLS control packets. */
+  'tls-crypt'?: string
+}
+
+export interface TailscaleOptions extends DialOptions {
+  /** Machine name registered with the control server. */
+  hostname?: string
+  /** Key used to join the tailnet. */
+  'auth-key'?: string
+  /** URL of the control server. */
+  'control-url'?: string
+  /** Directory storing the node identity and state. */
+  'state-dir'?: string
+  /** Register as an ephemeral node. */
+  ephemeral?: boolean
+  /** Accept subnet routes advertised by peers. */
+  'accept-routes'?: boolean
+  /** Exit node through which traffic should flow. */
+  'exit-node'?: string
+  /** Preserve LAN access when using an exit node. */
+  'exit-node-allow-lan-access'?: boolean
+  /** Permit UDP forwarding. */
+  udp?: boolean
+}
+
+export interface ZeroTierOptions<Upstream = string> extends DialOptions, TunnelDns<Upstream> {
+  /** ZeroTier network identifier to join. */
+  network: string
+  /** Directory storing the node identity and state. */
+  'state-dir'?: string
+  /** Secret node identity. */
+  'identity-secret'?: string
+  /** Custom root server definition. */
+  planet?: string
+  /** Primary UDP port for peer connections. */
+  'primary-port'?: number
+  /** Secondary UDP port for peer connections. */
+  'secondary-port'?: number
+}
+
+export interface EasyTierOptions extends DialOptions {
+  /** Name of the virtual network to join. */
+  'network-name'?: string
+  /** Shared secret for the virtual network. */
+  'network-secret'?: string
+  /** Hostname advertised to peers. */
+  hostname?: string
+  /** Local address on the virtual network. */
+  ipv4?: string
+  /** Request a virtual address automatically. */
+  dhcp?: boolean
+  /** Peer endpoints to contact. */
+  peers?: readonly string[]
+  /** Endpoints accepting peer connections. */
+  listeners?: readonly string[]
+  /** Nodes that can carry outbound traffic. */
+  'exit-nodes'?: readonly string[]
+  /** Directory storing overlay state. */
+  'state-dir'?: string
+  /** Permit UDP forwarding. */
+  udp?: boolean
+}
+
 export interface ProtocolOptions<Upstream = string, Table = string> {
+  ssr: ShadowsocksROptions
+  snell: SnellOptions
+  ssh: SshOptions
+  mieru: MieruOptions
+  'gost-relay': GostRelayOptions
+  anytls: AnyTlsOptions
+  hysteria: HysteriaOptions
+  hysteria2: Hysteria2Options
+  tuic: TuicOptions
+  shadowquic: ShadowQuicOptions
+  sudoku: SudokuOptions
+  trusttunnel: TrustTunnelOptions
+  masque: MasqueOptions<Upstream>
+  openvpn: OpenVpnOptions<Upstream>
+  tailscale: TailscaleOptions
+  zerotier: ZeroTierOptions<Upstream>
+  easytier: EasyTierOptions
+  direct: DialOptions
+  reject: DialOptions
+  dns: DialOptions
   socks5: Socks5Options
   http: HttpOptions
   vless: VlessOptions

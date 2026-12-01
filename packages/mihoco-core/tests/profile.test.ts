@@ -177,3 +177,20 @@ describe('profile compilation', () => {
     expect(config.dns?.['nameserver-policy']).toEqual({ 'example.org': '1.1.1.1#Transit' })
   })
 })
+
+it('uses remote DNS references in VPN outbounds and rejects policy-only chain exits', () => {
+  const vpn = proxy.openvpn('VPN', {
+    server: '192.0.2.15',
+    port: 1194,
+    ca: 'ca.pem',
+    'remote-dns-resolve': true,
+    dns: [nameserver('1.1.1.1', { via: transit })],
+  })
+  const config = defineProfile({ outbounds: [vpn] })
+  expect(config.proxies?.[0]).toMatchObject({ name: 'VPN', dns: ['1.1.1.1#Transit'] })
+  expect(config.proxies?.[1].name).toBe('Transit')
+  const exits = group.select('Exits', [proxy.dns('Resolve', {})])
+  expect(() => defineProfile({ outbounds: [proxy.chain('Invalid', [transit, exits])] })).toThrow(
+    /dns cannot use a dialer/,
+  )
+})
