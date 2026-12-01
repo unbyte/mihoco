@@ -25,6 +25,8 @@ export const builtins = [DIRECT, REJECT, REJECT_DROP, PASS, PASS_RULE, COMPATIBL
 
 export interface Resolver {
   readonly [kind]: 'resolver'
+  /** Resolver address including its outbound selector. */
+  readonly value: string
   readonly address: string
   readonly via: Egress
 }
@@ -36,7 +38,24 @@ export function nameserver(
     via: Egress
   },
 ): Resolver {
-  return { [kind]: 'resolver', address, via: options.via }
+  const { via } = options
+  if (!isEgress(via)) throw new TypeError('Expected a nameserver egress')
+  const hash = address.indexOf('#')
+  const base = hash < 0 ? address : address.slice(0, hash)
+  const fragment = hash < 0 ? '' : address.slice(hash + 1)
+  if (
+    fragment &&
+    decodeURIComponent(fragment)
+      .split('&')
+      .some((part) => !part.includes('='))
+  ) {
+    throw new Error('Nameserver already has a proxy or interface selector')
+  }
+  if (/[&=]/.test(via.name) || via.name === 'RULES') {
+    throw new Error(`Ambiguous DNS selector "${via.name}"`)
+  }
+  const value = `${base}#${encodeURIComponent(via.name)}${fragment ? `&${fragment}` : ''}`
+  return { [kind]: 'resolver', address, via, value }
 }
 
 type Options = ProtocolOptions<string | Resolver, string | RuleTable>

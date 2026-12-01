@@ -40,23 +40,6 @@ const profileSlots: Slot = {
   'rule-providers': { '*': { proxy: 'egress' } },
 }
 
-function resolverAddress({ address, via }: Resolver, path: string) {
-  const hash = address.indexOf('#')
-  const base = hash < 0 ? address : address.slice(0, hash)
-  const fragment = hash < 0 ? '' : address.slice(hash + 1)
-  if (
-    fragment &&
-    decodeURIComponent(fragment)
-      .split('&')
-      .some((part) => !part.includes('='))
-  ) {
-    throw new Error(`${path}: resolver already has a proxy or interface selector`)
-  }
-  if (/[&=]/.test(via.name) || via.name === 'RULES')
-    throw new Error(`${path}: ambiguous DNS selector "${via.name}"`)
-  return `${base}#${encodeURIComponent(via.name)}${fragment ? `&${fragment}` : ''}`
-}
-
 function checkCycles(
   edges: Map<string, readonly string[]>,
   label: string,
@@ -246,7 +229,7 @@ class Compiler {
       if (slot === 'table' && node[kind] === 'table') return this.table(node, path)
       if (slot === 'resolver' && node[kind] === 'resolver') {
         this.discover(node.via, path)
-        return resolverAddress(node, path)
+        return node.value
       }
       if (slot === 'egress' && isEgress(node)) {
         this.discover(node, path)

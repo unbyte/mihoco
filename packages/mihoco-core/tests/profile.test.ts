@@ -125,13 +125,10 @@ describe('profile compilation', () => {
     )
   })
 
-  it('rejects conflicting definitions and ambiguous wire references', () => {
+  it('rejects conflicting outbound definitions', () => {
     expect(() => defineProfile({ outbounds: [home, group.select('Home', [DIRECT])] })).toThrow(
       /duplicate outbound/,
     )
-    expect(() =>
-      defineProfile({ dns: { fallback: [nameserver('1.1.1.1#eth0', { via: home })] } }),
-    ).toThrow(/selector/)
   })
 
   it('copies native values, omits undefined fields and keeps empty arrays, false and zero', () => {

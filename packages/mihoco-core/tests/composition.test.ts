@@ -1,5 +1,17 @@
 import { expect, it } from 'vitest'
-import { branch, DIRECT, group, proxy, REJECT, route, routes, rule, rules, ruleTable } from '../src'
+import {
+  branch,
+  DIRECT,
+  group,
+  nameserver,
+  proxy,
+  REJECT,
+  route,
+  routes,
+  rule,
+  rules,
+  ruleTable,
+} from '../src'
 
 it('flattens reusable rule and route collections before a profile is compiled', () => {
   const domain = rule.domain.suffix('example.org')
@@ -40,4 +52,15 @@ it('reports ambiguous route and branch targets when binding a predicate', () => 
   expect(() => route(rule.match(), target)).toThrow(/target "a,b"/)
   expect(() => branch(rule.network('TCP'), table)).toThrow(/target "local,net"/)
   expect(() => ruleTable('  ', [])).toThrow(/name/)
+})
+
+it('formats a DNS resolver when it is declared and retains the referenced egress', () => {
+  const via = group.select('Home Office', [DIRECT])
+  const address = 'https://1.1.1.1/dns-query#h3=true'
+  const resolver = nameserver(address, { via })
+  expect(resolver.value).toBe('https://1.1.1.1/dns-query#Home%20Office&h3=true')
+  expect(resolver.via).toBe(via)
+  expect(nameserver('1.1.1.1', { via: DIRECT }).value).toBe('1.1.1.1#DIRECT')
+  expect(() => nameserver('1.1.1.1#eth0', { via })).toThrow(/selector/)
+  expect(() => nameserver(address, { via: group.select('A&B', [DIRECT]) })).toThrow(/selector/)
 })
