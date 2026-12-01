@@ -1,0 +1,152 @@
+import type { Protocol, ProtocolOptions } from './protocols'
+import type { RuleTable } from './rules'
+
+export const kind = Symbol.for('mihoco.dsl.kind')
+
+export type Builtin = { readonly [kind]: 'builtin'; readonly name: string }
+function builtin(name: string): Builtin {
+  return Object.freeze({ [kind]: 'builtin' as const, name })
+}
+
+export const DIRECT = builtin('DIRECT')
+export const REJECT = builtin('REJECT')
+export const REJECT_DROP = builtin('REJECT-DROP')
+export const PASS = builtin('PASS')
+export const PASS_RULE = builtin('PASS-RULE')
+export const COMPATIBLE = builtin('COMPATIBLE')
+export const builtins = [DIRECT, REJECT, REJECT_DROP, PASS, PASS_RULE, COMPATIBLE]
+
+export interface Resolver {
+  readonly [kind]: 'resolver'
+  readonly address: string
+  readonly via: Egress
+}
+
+export function nameserver(
+  address: string,
+  options: {
+    /** Outbound carrying DNS connections to this resolver. */
+    via: Egress
+  },
+): Resolver {
+  return { [kind]: 'resolver', address, via: options.via }
+}
+
+type Options = ProtocolOptions<string | Resolver, string | RuleTable>
+export type ProxyNode<P extends Protocol = Protocol> = {
+  [K in P]: Readonly<Options[K]> & {
+    readonly [kind]: 'proxy'
+    readonly name: string
+    readonly type: K
+  }
+}[P]
+export type GroupType = 'select' | 'fallback' | 'url-test' | 'load-balance'
+
+export interface GroupOptions<Fallback = string> {
+  /** Proxy providers supplying additional members. */
+  use?: readonly string[]
+  /** Address requested for health checks. */
+  url?: string
+  /** Seconds between health checks. */
+  interval?: number
+  /** Health check timeout in milliseconds. */
+  timeout?: number
+  /** Number of failures that trigger a health check. */
+  'max-failed-times'?: number
+  /** Outbound used when the group has no selectable members. */
+  'empty-fallback'?: Fallback
+  /** Run periodic health checks only while the group is in use. */
+  lazy?: boolean
+  /** Disable UDP through the group. */
+  'disable-udp'?: boolean
+  /** Include discovered members matching this native filter. */
+  filter?: string
+  /** Exclude members matching this native name filter. */
+  'exclude-filter'?: string
+  /** Exclude the specified adapter types. */
+  'exclude-type'?: string
+  /** HTTP status ranges accepted by health checks. */
+  'expected-status'?: string | number
+  /** Include all configured proxy nodes and providers. */
+  'include-all'?: boolean
+  /** Include all configured proxy nodes. */
+  'include-all-proxies'?: boolean
+  /** Include all configured proxy providers. */
+  'include-all-providers'?: boolean
+  /** Hide this group from compatible client interfaces. */
+  hidden?: boolean
+  /** Icon URL shown by compatible clients. */
+  icon?: string
+}
+
+export interface SelectOptions<Member = string, Fallback = string> extends GroupOptions<Fallback> {
+  /** Member selected initially. */
+  'default-selected'?: Member
+}
+
+export interface UrlTestOptions<Fallback = string> extends GroupOptions<Fallback> {
+  /** Delay difference in milliseconds tolerated before changing members. */
+  tolerance?: number
+}
+
+export interface LoadBalanceOptions<Fallback = string> extends GroupOptions<Fallback> {
+  /** Algorithm used to distribute connections across members. */
+  strategy?: 'consistent-hashing' | 'round-robin' | 'sticky-sessions'
+  /** Fields used to hash connections for member selection. */
+  'hash-key'?: string
+}
+
+export interface Group {
+  readonly [kind]: 'group'
+  readonly name: string
+  readonly type: GroupType
+  readonly proxies: readonly Egress[]
+  readonly options: Readonly<SelectOptions<Egress, FallbackEgress>>
+}
+
+export interface Chain {
+  readonly [kind]: 'chain'
+  readonly name: string
+  readonly hops: readonly [ChainHop, ChainHop, ...ChainHop[]]
+}
+
+export type FallbackEgress = Builtin | ProxyNode | Chain
+export type ChainHop = ProxyNode<Exclude<Protocol, 'rematch'>> | Group | Chain
+export type Egress = Builtin | ProxyNode | Group | Chain
+
+function protocol<P extends Protocol>(type: P) {
+  return (name: string, options: Options[P]): ProxyNode<P> =>
+    ({ ...options, [kind]: 'proxy', name, type }) as ProxyNode<P>
+}
+
+export const proxy = {
+  socks5: protocol('socks5'),
+  http: protocol('http'),
+  vless: protocol('vless'),
+  vmess: protocol('vmess'),
+  trojan: protocol('trojan'),
+  ss: protocol('ss'),
+  wireguard: protocol('wireguard'),
+  rematch: protocol('rematch'),
+  chain(name: string, hops: Chain['hops']): Chain {
+    if (hops.length < 2) throw new Error(`Chain ${name} needs at least two hops`)
+    return { [kind]: 'chain', name, hops: [...hops] }
+  },
+}
+
+function groupOf<O extends GroupOptions<FallbackEgress>>(type: GroupType) {
+  return (name: string, proxies: readonly Egress[], options?: O): Group => ({
+    [kind]: 'group',
+    type,
+    name,
+    proxies: [...proxies],
+    options: { ...options },
+  })
+}
+
+export const group = {
+  select: groupOf<SelectOptions<Egress, FallbackEgress>>('select'),
+  urlTest: groupOf<UrlTestOptions<FallbackEgress>>('url-test'),
+  fallback: groupOf<GroupOptions<FallbackEgress>>('fallback'),
+  loadBalance: groupOf<LoadBalanceOptions<FallbackEgress>>('load-balance'),
+}
