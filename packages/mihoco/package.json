@@ -1,6 +1,7 @@
 {
   "name": "mihoco",
   "version": "0.0.1",
+  "description": "A CLI and library for writing Mihomo profiles in TypeScript and exporting them as YAML.",
   "type": "module",
   "main": "src/index.ts",
   "files": [
@@ -14,7 +15,23 @@
     "url": "https://github.com/unbyte"
   },
   "license": "MIT",
-  "keywords": [],
+  "homepage": "https://github.com/unbyte/mihoco#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/unbyte/mihoco.git",
+    "directory": "packages/mihoco"
+  },
+  "bugs": {
+    "url": "https://github.com/unbyte/mihoco/issues"
+  },
+  "keywords": [
+    "mihomo",
+    "clash",
+    "typescript",
+    "proxy",
+    "yaml",
+    "cli"
+  ],
   "scripts": {
     "build": "tsdown",
     "prepublishOnly": "turbo run build"

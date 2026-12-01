@@ -1,6 +1,7 @@
 {
   "name": "mihoco-core",
   "version": "0.0.1",
+  "description": "TypeScript helpers and configuration types for composing Mihomo proxies, groups, DNS settings, and routing rules.",
   "type": "module",
   "main": "src/index.ts",
   "files": [
@@ -11,7 +12,22 @@
     "url": "https://github.com/unbyte"
   },
   "license": "MIT",
-  "keywords": [],
+  "homepage": "https://github.com/unbyte/mihoco/tree/main/packages/mihoco-core#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/unbyte/mihoco.git",
+    "directory": "packages/mihoco-core"
+  },
+  "bugs": {
+    "url": "https://github.com/unbyte/mihoco/issues"
+  },
+  "keywords": [
+    "mihomo",
+    "clash",
+    "typescript",
+    "proxy",
+    "dsl"
+  ],
   "scripts": {
     "build": "tsdown",
     "prepublishOnly": "turbo run build"
