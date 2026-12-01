@@ -235,7 +235,11 @@ importers:
         specifier: ^5.0.4
         version: 5.1.2(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15))
 
-  packages/mihoco: {}
+  packages/mihoco:
+    dependencies:
+      mihoco-core:
+        specifier: workspace:*
+        version: link:../mihoco-core
 
   packages/mihoco-core: {}
 

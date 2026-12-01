@@ -39,5 +39,8 @@
     "bin": {
       "mihoco": "./lib/bin.mjs"
     }
+  },
+  "dependencies": {
+    "mihoco-core": "workspace:*"
   }
 }
