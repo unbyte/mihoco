@@ -64,3 +64,21 @@ it('formats a DNS resolver when it is declared and retains the referenced egress
   expect(() => nameserver('1.1.1.1#eth0', { via })).toThrow(/selector/)
   expect(() => nameserver(address, { via: group.select('A&B', [DIRECT]) })).toThrow(/selector/)
 })
+
+it('checks group and chain constraints as soon as the required inputs are available', () => {
+  const exit = proxy.http('Exit', { server: '192.0.2.2', port: 8080 })
+  const staticMembers = [DIRECT, REJECT]
+  expect(() => group.select('Pool', staticMembers, { 'default-selected': exit })).toThrow(
+    /default-selected/,
+  )
+  const discovered = group.select('Pool', [], {
+    'include-all-proxies': true,
+    'default-selected': exit,
+  })
+  const viaPool = proxy.chain('Via Pool', [discovered, exit])
+  expect(() => proxy.chain('More', [exit, viaPool])).toThrow(/More.hops\[1\].hops\[0\].*explicit/)
+  const policies = group.select('Policies', [proxy.dns('Resolve', {})])
+  expect(() => proxy.chain('Via', [exit, policies])).toThrow(/dns cannot use a dialer/)
+  const options = { server: '192.0.2.2', port: 8080, 'dialer-proxy': 'Pool' }
+  expect(() => proxy.http('Exit', options)).toThrow(/use proxy.chain/)
+})

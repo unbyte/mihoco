@@ -68,16 +68,6 @@ function checkCycles(
   for (const name of edges.keys()) visit(name)
 }
 
-function discoversMembers(group: Group) {
-  const options = group.options
-  return !!(
-    options.use?.length ||
-    options['include-all'] ||
-    options['include-all-proxies'] ||
-    options['include-all-providers']
-  )
-}
-
 class Compiler {
   private definitions = new Map<Definition, string>()
   private origins = new Map<string, string>(builtins.map((node) => [node.name, 'built-in policy']))
@@ -137,8 +127,6 @@ class Compiler {
     seen.add(node)
     switch (node[kind]) {
       case 'proxy': {
-        if (Object.hasOwn(node, 'dialer-proxy'))
-          throw new Error(`${path}: use proxy.chain to assign a dialer`)
         const { name: _name, type: _type, ...options } = node
         this.proxyFields.set(node, this.fields(options, path, proxySlots))
         break
@@ -320,22 +308,7 @@ class Compiler {
     active: Set<Egress>,
   ) {
     const options = node.options
-    if (
-      via &&
-      (!node.proxies.length ||
-        discoversMembers(node) ||
-        options.filter ||
-        options['exclude-filter'] ||
-        options['exclude-type'])
-    ) {
-      throw new Error(
-        `${path}: a group after the first hop needs nonempty, explicit, unfiltered members`,
-      )
-    }
     const selected = options['default-selected']
-    if (selected && !discoversMembers(node) && !node.proxies.includes(selected)) {
-      throw new Error(`${path}.default-selected: "${selected.name}" is not a member`)
-    }
     const copies = new Map<Egress, string>()
     const memberName = (member: Egress, position: string, at: string) => {
       if (!via) return member.name

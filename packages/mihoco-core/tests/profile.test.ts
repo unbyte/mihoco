@@ -120,9 +120,6 @@ describe('profile compilation', () => {
         'proxy-groups'
       ]?.[0].filter,
     ).toBe('^Transit$')
-    expect(() => defineProfile({ outbounds: [proxy.chain('Via', [home, filtered])] })).toThrow(
-      /explicit/,
-    )
   })
 
   it('rejects conflicting outbound definitions', () => {
@@ -172,7 +169,7 @@ describe('profile compilation', () => {
   })
 })
 
-it('uses remote DNS references in VPN outbounds and rejects policy-only chain exits', () => {
+it('uses remote DNS references in VPN outbounds', () => {
   const vpn = proxy.openvpn('VPN', {
     server: '192.0.2.15',
     port: 1194,
@@ -183,10 +180,6 @@ it('uses remote DNS references in VPN outbounds and rejects policy-only chain ex
   const config = defineProfile({ outbounds: [vpn] })
   expect(config.proxies?.[0]).toMatchObject({ name: 'VPN', dns: ['1.1.1.1#Transit'] })
   expect(config.proxies?.[1].name).toBe('Transit')
-  const exits = group.select('Exits', [proxy.dns('Resolve', {})])
-  expect(() => defineProfile({ outbounds: [proxy.chain('Invalid', [transit, exits])] })).toThrow(
-    /dns cannot use a dialer/,
-  )
 })
 
 it('resolves provider references for arbitrary native names and detects a claimed group name', () => {

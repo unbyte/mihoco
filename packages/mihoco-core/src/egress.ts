@@ -155,8 +155,55 @@ export function isEgress(value: unknown): value is Egress {
 }
 
 function protocol<P extends Protocol>(type: P) {
-  return (name: string, options: Options[P]): ProxyNode<P> =>
-    named({ ...options, [kind]: 'proxy', name, type }) as ProxyNode<P>
+  return (name: string, options: Options[P]): ProxyNode<P> => {
+    if (options && Object.hasOwn(options, 'dialer-proxy')) {
+      throw new Error(`${name}: use proxy.chain to assign a dialer`)
+    }
+    return named({ ...options, [kind]: 'proxy', name, type }) as ProxyNode<P>
+  }
+}
+
+function discoversMembers(options: GroupOptions<FallbackEgress>) {
+  return !!(
+    options.use?.length ||
+    options['include-all'] ||
+    options['include-all-proxies'] ||
+    options['include-all-providers']
+  )
+}
+
+// A later group needs a copy of each member reached through the preceding hop.
+function checkChainedExit(node: Egress, path: string, active: Set<Egress>) {
+  if (!isChainHop(node)) {
+    const type = node[kind] === 'proxy' ? node.type : node.name
+    throw new Error(`${path}: ${type} cannot use a dialer`)
+  }
+  if (node[kind] === 'proxy') return
+  if (active.has(node)) throw new Error(`${path}: recursive chain through "${node.name}"`)
+  active.add(node)
+  if (node[kind] === 'chain') {
+    // Its later hops were checked when the inner chain was constructed.
+    checkChainedExit(node.hops[0], `${path}.hops[0]`, active)
+  } else {
+    const options = node.options
+    if (
+      !node.proxies.length ||
+      discoversMembers(options) ||
+      options.filter ||
+      options['exclude-filter'] ||
+      options['exclude-type']
+    ) {
+      throw new Error(
+        `${path}: a group after the first hop needs nonempty, explicit, unfiltered members`,
+      )
+    }
+    for (const [i, member] of node.proxies.entries()) {
+      checkChainedExit(member, `${path}.proxies[${i}]`, active)
+    }
+    if (options['empty-fallback'])
+      checkChainedExit(options['empty-fallback'], `${path}.empty-fallback`, active)
+  }
+  active.delete(node)
 }
 
 export const proxy = {
@@ -190,22 +237,29 @@ export const proxy = {
   rematch: protocol('rematch'),
   chain(name: string, hops: Chain['hops']): Chain {
     if (hops.length < 2) throw new Error(`Chain ${name} needs at least two hops`)
-    for (const hop of hops) {
-      if (!isChainHop(hop)) throw new Error(`Chain ${name} requires transport hops`)
-    }
-    return named({ [kind]: 'chain', name, hops: [...hops] })
+    if (!isChainHop(hops[0])) throw new Error(`Chain ${name} requires a transport entry hop`)
+    for (let i = 1; i < hops.length; i++) checkChainedExit(hops[i], `${name}.hops[${i}]`, new Set())
+    return named({ [kind]: 'chain', name, hops: Object.freeze([...hops] as const) })
   },
 }
 
-function groupOf<O extends GroupOptions<FallbackEgress>>(type: GroupType) {
-  return (name: string, proxies: readonly Egress[], options?: O): Group =>
-    named({
+function groupOf<O extends SelectOptions<Egress, FallbackEgress>>(type: GroupType) {
+  return (name: string, proxies: readonly Egress[], options?: O): Group => {
+    const selected = options?.['default-selected']
+    if (selected && !discoversMembers(options) && !proxies.includes(selected)) {
+      throw new Error(`${name}.default-selected: "${selected.name}" is not a member`)
+    }
+    return named({
       [kind]: 'group',
       type,
       name,
-      proxies: [...proxies],
-      options: { ...options },
+      proxies: Object.freeze([...proxies]),
+      options: Object.freeze({
+        ...options,
+        ...(options?.use && { use: Object.freeze([...options.use]) }),
+      }),
     })
+  }
 }
 
 export const group = {
