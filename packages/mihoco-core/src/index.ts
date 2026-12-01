@@ -1,3 +1,4 @@
+export type * from './config'
 export {
   type Builtin,
   type Chain,
