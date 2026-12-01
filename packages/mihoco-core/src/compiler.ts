@@ -5,12 +5,13 @@ import {
   type Egress,
   type Group,
   isChainHop,
+  isEgress,
   kind,
   type ProxyNode,
   type Resolver,
 } from './egress'
 import type { NativeProxy, NativeValue } from './protocols'
-import { operand, type Routes, type RuleTable } from './rules'
+import type { Routes, RuleTable } from './rules'
 
 type Definition = Exclude<Egress, { [kind]: 'builtin' }>
 type Slot = 'egress' | 'table' | 'resolver' | { readonly [field: string]: Slot }
@@ -37,16 +38,6 @@ const profileSlots: Slot = {
     },
   },
   'rule-providers': { '*': { proxy: 'egress' } },
-}
-
-function nameAt(name: string, path: string) {
-  if (typeof name !== 'string' || !name.trim()) throw new Error(`${path}: expected a nonempty name`)
-}
-
-function targetName(name: string, path: string) {
-  if (name.includes(',') || name.trim() !== name)
-    throw new Error(`${path}: cannot encode target "${name}" in a routing rule`)
-  return name
 }
 
 function resolverAddress({ address, via }: Resolver, path: string) {
@@ -131,7 +122,7 @@ class Compiler {
     }
     for (const [i, node] of outbounds.entries()) this.reserve(node, `outbounds[${i}]`)
     for (const [i, node] of outbounds.entries()) this.discover(node, `outbounds[${i}]`)
-    const bound = rules === undefined ? undefined : this.encodeRoutes(rules, 'rules')
+    const bound = rules === undefined ? undefined : this.collectRoutes(rules, 'rules')
     const native = this.fields(settings, '', profileSlots)
     checkCycles(this.tableEdges, 'Rule table')
     // Every public name is reserved before assigning private names to chain copies.
@@ -148,7 +139,6 @@ class Compiler {
 
   private reserve(node: Egress, path: string) {
     if (node[kind] === 'builtin' || this.definitions.has(node)) return
-    nameAt(node.name, path)
     const other = this.origins.get(node.name)
     if (other) throw new Error(`${path}: duplicate outbound "${node.name}" (already at ${other})`)
     this.origins.set(node.name, path)
@@ -156,9 +146,8 @@ class Compiler {
   }
 
   private discover(node: Egress, path: string, template = false) {
-    if (node?.[kind] === 'builtin') return
-    if (!node || !['proxy', 'group', 'chain'].includes(node[kind]))
-      throw new TypeError(`${path}: expected an egress`)
+    if (!isEgress(node)) throw new TypeError(`${path}: expected an egress`)
+    if (node[kind] === 'builtin') return
     if (!template) this.reserve(node, path)
     const seen = template ? this.templates : this.visited
     if (seen.has(node)) return
@@ -193,7 +182,6 @@ class Compiler {
 
   private table(table: RuleTable, path: string) {
     if (table?.[kind] !== 'table') throw new TypeError(`${path}: expected a rule table`)
-    nameAt(table.name, path)
     const other = this.tables.get(table.name)
     if (other === table) return table.name
     if (other) throw new Error(`${path}: duplicate rule table "${table.name}"`)
@@ -203,26 +191,26 @@ class Compiler {
     this.tableRules.set(table.name, [])
     this.tableRules.set(
       table.name,
-      this.encodeRoutes(table.entries, `sub-rules.${table.name}`, edges),
+      this.collectRoutes(table.entries, `sub-rules.${table.name}`, edges),
     )
     return table.name
   }
 
-  private encodeRoutes(routes: Routes, path: string, edges?: string[]) {
+  private collectRoutes(routes: Routes, path: string, edges?: string[]) {
     return Array.from(routes, (entry, i) => {
       const at = `${path}[${i}]`
-      if (entry?.[kind] === 'branch') {
-        const name = targetName(this.table(entry.table, at), at)
-        edges?.push(name)
-        return `SUB-RULE,(${operand(entry.guard)}),${name}`
+      switch (entry?.[kind]) {
+        case 'route':
+          this.discover(entry.egress, at)
+          break
+        case 'branch':
+          edges?.push(entry.table.name)
+          this.table(entry.table, at)
+          break
+        default:
+          throw new TypeError(`${at}: expected a bound route or branch`)
       }
-      if (entry?.[kind] !== 'route') throw new TypeError(`${at}: expected a bound route or branch`)
-      this.discover(entry.egress, at)
-      const match = entry.match
-      if (match[kind] !== 'match' && match[kind] !== 'predicate')
-        throw new TypeError(`${at}: expected a rule`)
-      const flag = match[kind] === 'predicate' && match.noResolve ? ',no-resolve' : ''
-      return `${match.expression},${targetName(entry.egress.name, at)}${flag}`
+      return entry.value
     })
   }
 
@@ -260,7 +248,7 @@ class Compiler {
         this.discover(node.via, path)
         return resolverAddress(node, path)
       }
-      if (slot === 'egress' && node[kind] !== 'resolver' && node[kind] !== 'table') {
+      if (slot === 'egress' && isEgress(node)) {
         this.discover(node, path)
         return node.name
       }

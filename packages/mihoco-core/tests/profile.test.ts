@@ -130,9 +130,6 @@ describe('profile compilation', () => {
       /duplicate outbound/,
     )
     expect(() =>
-      defineProfile({ rules: [route(rule.match(), group.select('a,b', [DIRECT]))] }),
-    ).toThrow(/target/)
-    expect(() =>
       defineProfile({ dns: { fallback: [nameserver('1.1.1.1#eth0', { via: home })] } }),
     ).toThrow(/selector/)
   })

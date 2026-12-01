@@ -3,9 +3,16 @@ import type { RuleTable } from './rules'
 
 export const kind = Symbol.for('mihoco.dsl.kind')
 
+export function named<const T extends { readonly name: string }>(definition: T): Readonly<T> {
+  if (typeof definition.name !== 'string' || !definition.name.trim()) {
+    throw new TypeError('Expected a nonempty definition name')
+  }
+  return Object.freeze(definition)
+}
+
 export type Builtin = { readonly [kind]: 'builtin'; readonly name: string }
 function builtin(name: string): Builtin {
-  return Object.freeze({ [kind]: 'builtin' as const, name })
+  return named({ [kind]: 'builtin', name })
 }
 
 export const DIRECT = builtin('DIRECT')
@@ -122,9 +129,15 @@ export function isChainHop(node: Egress): node is ChainHop {
 }
 export type Egress = Builtin | ProxyNode | Group | Chain
 
+export function isEgress(value: unknown): value is Egress {
+  if (!value || typeof value !== 'object' || !(kind in value)) return false
+  const tag = value[kind]
+  return tag === 'builtin' || tag === 'proxy' || tag === 'group' || tag === 'chain'
+}
+
 function protocol<P extends Protocol>(type: P) {
   return (name: string, options: Options[P]): ProxyNode<P> =>
-    ({ ...options, [kind]: 'proxy', name, type }) as ProxyNode<P>
+    named({ ...options, [kind]: 'proxy', name, type }) as ProxyNode<P>
 }
 
 export const proxy = {
@@ -161,18 +174,19 @@ export const proxy = {
     for (const hop of hops) {
       if (!isChainHop(hop)) throw new Error(`Chain ${name} requires transport hops`)
     }
-    return { [kind]: 'chain', name, hops: [...hops] }
+    return named({ [kind]: 'chain', name, hops: [...hops] })
   },
 }
 
 function groupOf<O extends GroupOptions<FallbackEgress>>(type: GroupType) {
-  return (name: string, proxies: readonly Egress[], options?: O): Group => ({
-    [kind]: 'group',
-    type,
-    name,
-    proxies: [...proxies],
-    options: { ...options },
-  })
+  return (name: string, proxies: readonly Egress[], options?: O): Group =>
+    named({
+      [kind]: 'group',
+      type,
+      name,
+      proxies: [...proxies],
+      options: { ...options },
+    })
 }
 
 export const group = {

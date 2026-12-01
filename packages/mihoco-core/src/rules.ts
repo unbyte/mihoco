@@ -1,5 +1,5 @@
 import { isIP } from 'node:net'
-import { type Egress, kind } from './egress'
+import { type Egress, isEgress, kind, named } from './egress'
 
 export interface Predicate {
   readonly [kind]: 'predicate'
@@ -15,6 +15,8 @@ export type Rules = readonly Rule[]
 
 export interface RoutingRule {
   readonly [kind]: 'route'
+  /** Native routing rule, including its target and any flags. */
+  readonly value: string
   readonly match: Rule
   readonly egress: Egress
 }
@@ -25,6 +27,8 @@ export interface RuleTable {
 }
 export interface Branch {
   readonly [kind]: 'branch'
+  /** Native SUB-RULE entry referencing this table. */
+  readonly value: string
   readonly guard: Predicate
   readonly table: RuleTable
 }
@@ -60,18 +64,38 @@ export function rules(items: CollectionInput<Rule>): Rules {
 export function routes(items: CollectionInput<RoutingEntry>): Routes {
   return collect(items)
 }
+function targetName(name: string) {
+  if (!name || name.includes(',') || name.trim() !== name) {
+    throw new Error(`Cannot encode target "${name}" in a routing rule`)
+  }
+  return name
+}
+
 export function route(match: Rule, egress: Egress): RoutingRule
 export function route(matches: Rules, egress: Egress): readonly RoutingRule[]
 export function route(matches: Rule | Rules, egress: Egress): RoutingRule | readonly RoutingRule[]
 export function route(matches: Rule | Rules, egress: Egress): RoutingRule | readonly RoutingRule[] {
-  const bind = (match: Rule): RoutingRule => ({ [kind]: 'route', match, egress })
+  if (!isEgress(egress)) throw new TypeError('Expected a route egress')
+  const target = targetName(egress.name)
+  const bind = (match: Rule): RoutingRule => {
+    if (match[kind] !== 'match' && match[kind] !== 'predicate')
+      throw new TypeError('Expected a rule')
+    const flags = match[kind] === 'predicate' && match.noResolve ? ',no-resolve' : ''
+    return { [kind]: 'route', match, egress, value: `${match.expression},${target}${flags}` }
+  }
   return isList(matches) ? matches.map(bind) : bind(matches)
 }
 export function ruleTable(name: string, entries: Routes): RuleTable {
-  return { [kind]: 'table', name, entries }
+  return named({ [kind]: 'table', name, entries })
 }
 export function branch(guard: Predicate, table: RuleTable): Branch {
-  return { [kind]: 'branch', guard, table }
+  if (table?.[kind] !== 'table') throw new TypeError('Expected a rule table')
+  return {
+    [kind]: 'branch',
+    guard,
+    table,
+    value: `SUB-RULE,(${operand(guard)}),${targetName(table.name)}`,
+  }
 }
 
 export type IpOptions =
