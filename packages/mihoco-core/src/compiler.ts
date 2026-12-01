@@ -236,7 +236,8 @@ class Compiler {
       Object.entries(value)
         .filter(([, item]) => item !== undefined)
         .map(([key, item]) => {
-          const slot = typeof slots === 'object' ? (slots[key] ?? slots['*']) : undefined
+          const slot =
+            typeof slots === 'object' ? slots[Object.hasOwn(slots, key) ? key : '*'] : undefined
           return [key, this.value(item, path ? `${path}.${key}` : key, slot, active)]
         }),
     )
@@ -405,19 +406,22 @@ class Compiler {
         group.name,
         members.filter((name) => groupNames.has(name)),
       )
-      if (members.length && this.providerNames.has(group.name))
+      const include = group['include-all'] || group['include-all-proxies']
+      const providers =
+        group['include-all'] || group['include-all-providers']
+          ? this.providerNames.size
+          : group.use?.length
+      // Mihomo registers explicit and included members as a provider named after the group.
+      const claimsName =
+        members.length || (include && ((!group.filter && concrete.length) || !providers))
+      if (claimsName && this.providerNames.has(group.name))
         throw new Error(`Group "${group.name}" conflicts with proxy-providers.${group.name}`)
       const fallback = group['empty-fallback']
       if (fallback && groupNames.has(fallback))
         throw new Error(`${group.name}.empty-fallback must be a concrete outbound`)
       if (group['exclude-filter'] || group['exclude-type']) continue
       const known = [...members]
-      const include = group['include-all'] || group['include-all-proxies']
       if (include && !group.filter) known.push(...concrete)
-      const providers =
-        group['include-all'] || group['include-all-providers']
-          ? this.providerNames.size
-          : group.use?.length
       if (!known.length && !providers && !(include && group.filter) && fallback)
         known.push(fallback)
       edges.set(group.name, known)

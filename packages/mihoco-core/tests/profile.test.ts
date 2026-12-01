@@ -194,3 +194,19 @@ it('uses remote DNS references in VPN outbounds and rejects policy-only chain ex
     /dns cannot use a dialer/,
   )
 })
+
+it('resolves provider references for arbitrary native names and detects a claimed group name', () => {
+  const provider = { type: 'http', url: 'https://example.org/nodes.yaml', proxy: transit } as const
+  const config = defineProfile({ 'proxy-providers': { constructor: provider } })
+  expect(config['proxy-providers']?.constructor).toMatchObject({ proxy: 'Transit' })
+  const groupWithMembers = group.select('office', [], { 'include-all-proxies': true })
+  expect(() =>
+    defineProfile({ outbounds: [home, groupWithMembers], 'proxy-providers': { office: provider } }),
+  ).toThrow(/proxy-providers.office/)
+  const providerOnly = group.select('office', [], { use: ['office'] })
+  expect(
+    defineProfile({ outbounds: [providerOnly], 'proxy-providers': { office: provider } })[
+      'proxy-groups'
+    ]?.[0].use,
+  ).toEqual(['office'])
+})
