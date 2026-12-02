@@ -1,5 +1,26 @@
-import { expect, it } from 'vitest'
-import { DIRECT, group, nameserver, proxy, REJECT } from './egress'
+import { expect, expectTypeOf, it } from 'vitest'
+import { type Chain, DIRECT, group, nameserver, type ProxyNode, proxy, REJECT } from './egress'
+
+it('copies a named definition and retains the source protocol, options, and references', () => {
+  const via = proxy.http('Entry', { server: '192.0.2.1', port: 8080 })
+  const dns = nameserver('1.1.1.1', { via })
+  const vpn = proxy.openvpn('VPN', { server: '192.0.2.2', port: 1194, ca: 'ca.pem', dns: [dns] })
+  const copy = proxy.copy('Office', vpn)
+  expectTypeOf(copy).toEqualTypeOf<ProxyNode<'openvpn'>>()
+  expect(copy).toEqual({ ...vpn, name: 'Office' })
+  expect(copy.dns?.[0]).toBe(dns)
+  expect(vpn.name).toBe('VPN')
+
+  const chain = proxy.chain('Home', [via, copy])
+  const otherChain = proxy.copy('Backup', chain)
+  expectTypeOf(otherChain).toEqualTypeOf<Chain>()
+  expect(otherChain.hops).toEqual([via, copy])
+
+  const pool = group.select('Google', [chain, DIRECT], { 'default-selected': chain })
+  const otherPool = group.copy('YouTube', pool)
+  expect(otherPool).toEqual({ ...pool, name: 'YouTube' })
+  expect(otherPool.options['default-selected']).toBe(chain)
+})
 
 it('keeps independently declared endpoints usable after composing hops', () => {
   const ingress = proxy.socks5('Entry', { server: '192.0.2.1', port: 1080 })

@@ -39,6 +39,8 @@ export default defineProfile({
 
 To let the user choose an outbound, pass the choices to `group.select(name, members, options?)`. Members can include proxies, groups, chains, and built-in policies such as `DIRECT`. To expose an additional choice in the profile, include it in `defineProfile({ outbounds: [...] })` even if no rule refers to it.
 
+`proxy.copy('Backup', office)` gives a proxy or chain a new name and keeps its options and references. Likewise, `group.copy('YouTube', google)` creates a separate selector with the same members and settings as `google`. Each selector has its own selection in Mihomo.
+
 ## Composing rules
 
 `rule.domain('git.example.org')` matches an exact name. `rules([...])` collects matches that can be reused across profiles. `route(workSites, office)` binds every match to the same egress. `routes([...])` flattens nested route collections in order, so the catch-all stays last. The example produces these routing rules.

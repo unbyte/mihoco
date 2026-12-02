@@ -206,7 +206,21 @@ function checkChainedExit(node: Egress, path: string, active: Set<Egress>) {
   active.delete(node)
 }
 
+/** Give a proxy or chain its own name while reusing its settings and references. */
+function copyProxy<P extends Protocol>(name: string, source: ProxyNode<P>): ProxyNode<P>
+function copyProxy(name: string, source: Chain): Chain
+function copyProxy<P extends Protocol>(
+  name: string,
+  source: ProxyNode<P> | Chain,
+): ProxyNode<P> | Chain
+function copyProxy(name: string, source: ProxyNode | Chain): ProxyNode | Chain {
+  if (source?.[kind] !== 'proxy' && source?.[kind] !== 'chain')
+    throw new TypeError('Expected a proxy or chain to copy')
+  return named({ ...source, name })
+}
+
 export const proxy = {
+  copy: copyProxy,
   ssr: protocol('ssr'),
   snell: protocol('snell'),
   ssh: protocol('ssh'),
@@ -263,6 +277,11 @@ function groupOf<O extends SelectOptions<Egress, FallbackEgress>>(type: GroupTyp
 }
 
 export const group = {
+  /** Create an independent group with the same strategy, members, and options. */
+  copy(name: string, source: Group): Group {
+    if (source?.[kind] !== 'group') throw new TypeError('Expected a group to copy')
+    return named({ ...source, name })
+  },
   select: groupOf<SelectOptions<Egress, FallbackEgress>>('select'),
   urlTest: groupOf<UrlTestOptions<FallbackEgress>>('url-test'),
   fallback: groupOf<GroupOptions<FallbackEgress>>('fallback'),

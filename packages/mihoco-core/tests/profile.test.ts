@@ -18,6 +18,30 @@ const transit = proxy.socks5('Transit', { server: '192.0.2.8', port: 1080 })
 const home = proxy.http('Home', { server: '198.51.100.7', port: 8080 })
 
 describe('defineProfile', () => {
+  it('emits independent named copies and discovers only the definitions they reference', () => {
+    const office = proxy.copy('Office', home)
+    const template = proxy.chain('Template', [transit, office])
+    const backup = proxy.copy('Backup', template)
+    const google = group.select('Google', [office, backup], { 'default-selected': backup })
+    const youtube = group.copy('YouTube', google)
+    const config = defineProfile({ outbounds: [google], rules: [route(rule.match(), youtube)] })
+
+    expect(config.proxies?.map((p) => [p.name, p['dialer-proxy']])).toEqual([
+      ['Office', undefined],
+      ['Backup', 'Transit'],
+      ['Transit', undefined],
+    ])
+    expect(config['proxy-groups']).toEqual(
+      ['Google', 'YouTube'].map((name) => ({
+        name,
+        type: 'select',
+        proxies: ['Office', 'Backup'],
+        'default-selected': 'Backup',
+      })),
+    )
+    expect(config.rules).toEqual(['MATCH,YouTube'])
+  })
+
   it('resolves the same objects across ordered routes, groups, dialers and DNS', () => {
     const pool = group.select('Pool', [transit, DIRECT])
     const chained = proxy.chain('Home via Pool', [pool, home])
