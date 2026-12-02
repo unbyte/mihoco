@@ -1,6 +1,6 @@
 {
   "name": "mihoco-core",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "TypeScript helpers and configuration types for composing Mihomo proxies, groups, DNS settings, and routing rules.",
   "type": "module",
   "main": "src/index.ts",

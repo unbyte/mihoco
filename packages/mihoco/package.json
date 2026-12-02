@@ -1,6 +1,6 @@
 {
   "name": "mihoco",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "A CLI and library for writing Mihomo profiles in TypeScript and exporting them as YAML.",
   "type": "module",
   "main": "src/index.ts",
