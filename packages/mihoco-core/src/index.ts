@@ -1,3 +1,4 @@
+export type { CollectionInput } from './collections'
 export type * from './config'
 export {
   type Builtin,
@@ -28,7 +29,6 @@ export type * from './protocols'
 export {
   type Branch,
   branch,
-  type CollectionInput,
   type IpOptions,
   type MatchRule,
   type Predicate,

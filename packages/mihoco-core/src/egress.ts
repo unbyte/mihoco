@@ -1,3 +1,4 @@
+import { type CollectionInput, collect } from './collections'
 import type { Protocol, ProtocolOptions } from './protocols'
 import type { RuleTable } from './rules'
 
@@ -258,7 +259,8 @@ export const proxy = {
 }
 
 function groupOf<O extends SelectOptions<Egress, FallbackEgress>>(type: GroupType) {
-  return (name: string, proxies: readonly Egress[], options?: O): Group => {
+  return (name: string, members: CollectionInput<Egress>, options?: O): Group => {
+    const proxies = collect(members)
     const selected = options?.['default-selected']
     if (selected && !discoversMembers(options) && !proxies.includes(selected)) {
       throw new Error(`${name}.default-selected: "${selected.name}" is not a member`)
@@ -267,7 +269,7 @@ function groupOf<O extends SelectOptions<Egress, FallbackEgress>>(type: GroupTyp
       [kind]: 'group',
       type,
       name,
-      proxies: Object.freeze([...proxies]),
+      proxies: Object.freeze(proxies),
       options: Object.freeze({
         ...options,
         ...(options?.use && { use: Object.freeze([...options.use]) }),

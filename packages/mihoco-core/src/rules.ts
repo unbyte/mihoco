@@ -1,4 +1,5 @@
 import { isIP } from 'node:net'
+import { type CollectionInput, collect } from './collections'
 import { type Egress, isEgress, kind, named } from './egress'
 
 export interface Predicate {
@@ -34,26 +35,9 @@ export interface Branch {
 }
 export type RoutingEntry = RoutingRule | Branch
 export type Routes = readonly RoutingEntry[]
-export type CollectionInput<T> = readonly (T | CollectionInput<T>)[]
 
 function isList<T>(item: T | readonly T[]): item is readonly T[] {
   return Array.isArray(item)
-}
-
-function isCollection<T>(item: T | CollectionInput<T>): item is CollectionInput<T> {
-  return Array.isArray(item)
-}
-
-function collect<T>(items: CollectionInput<T>): T[] {
-  const result: T[] = []
-  function add(items: CollectionInput<T>) {
-    for (const item of items) {
-      if (isCollection<T>(item)) add(item)
-      else result.push(item)
-    }
-  }
-  add(items)
-  return result
 }
 
 export function rules(items: CollectionInput<Predicate>): readonly Predicate[]

@@ -30,6 +30,23 @@ it('keeps independently declared endpoints usable after composing hops', () => {
   expect(exit).not.toHaveProperty('dialer-proxy')
 })
 
+it('flattens reusable member lists in order and keeps each group as a selectable member', () => {
+  const a = proxy.socks5('A', { server: '192.0.2.1', port: 1080 })
+  const b = proxy.socks5('B', { server: '192.0.2.2', port: 1080 })
+  const pool = group.select('Proxies', [a, b])
+  const shared = [pool, pool.proxies] as const
+  const extra = [DIRECT]
+  const service = group.select('Google', [shared, [[], extra], a], { 'default-selected': b })
+
+  extra.push(REJECT)
+  expect(service.proxies).toEqual([pool, a, b, DIRECT, a])
+  expect(service.options['default-selected']).toBe(b)
+  expect(group.fallback('Fallback', [shared]).proxies).toEqual([pool, a, b])
+  expect(() => group.select('Nested only', [[pool]], { 'default-selected': b })).toThrow(
+    /not a member/,
+  )
+})
+
 it('formats a DNS resolver when it is declared and retains the referenced egress', () => {
   const via = group.select('Home Office', [DIRECT])
   const address = 'https://1.1.1.1/dns-query#h3=true'

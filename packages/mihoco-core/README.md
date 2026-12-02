@@ -37,7 +37,7 @@ export default defineProfile({
 
 `proxy.chain('Office', [entry, exit])` lists hops in connection order. The profile contains the original `Entry` and a copy of the HTTP proxy named `Office` with `dialer-proxy: Entry`. The DNS resolver uses that same chain and becomes `https://1.1.1.1/dns-query#Office`.
 
-To let the user choose an outbound, pass the choices to `group.select(name, members, options?)`. Members can include proxies, groups, chains, and built-in policies such as `DIRECT`. To expose an additional choice in the profile, include it in `defineProfile({ outbounds: [...] })` even if no rule refers to it.
+To let the user choose an outbound, pass the choices to `group.select(name, members, options?)`. All group constructors accept nested member lists and preserve their order. For example, `group.select('Google', [pool, pool.proxies])` offers the `pool` group itself, followed by each of its explicitly listed members. To expose an additional choice in the profile, include it in `defineProfile({ outbounds: [...] })` even if no rule refers to it.
 
 `proxy.copy('Backup', office)` gives a proxy or chain a new name and keeps its options and references. Likewise, `group.copy('YouTube', google)` creates a separate selector with the same members and settings as `google`. Each selector has its own selection in Mihomo.
 
